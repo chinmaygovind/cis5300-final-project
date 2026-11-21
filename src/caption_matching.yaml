@@ -1,0 +1,24 @@
+# Hessel et al. (2023) matching, cross-validation split 0. Each row embeds its cartoon image.
+task: newyorker_caption_matching
+tag: newyorker_caption_contest
+dataset_path: jmhessel/newyorker_caption_contest
+dataset_kwargs:  # download only the test split's file, at a pinned commit
+  revision: d81cbab7d0392708d5371d3a4960e69261824db4
+  data_files:
+    test: matching/test-00000-of-00001.parquet
+test_split: test
+output_type: generate_until
+doc_to_image: [image]
+doc_to_text: "Choose the caption originally written for this cartoon.\n{% for caption in caption_choices %}{{ 'ABCDE'[loop.index0] }}: {{ caption }}\n{% endfor %}Reply with exactly one letter (A, B, C, D, or E)."
+doc_to_target: label
+generation_kwargs:
+  max_gen_toks: 16
+  temperature: 0
+  do_sample: false
+process_results: !function newyorker_task_functions.score_reply_against_label
+metric_list:
+  - metric: accuracy
+    aggregation: mean
+    higher_is_better: true
+metadata:
+  version: 1.0

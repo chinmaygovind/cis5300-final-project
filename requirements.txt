@@ -1,7 +1,2 @@
-datasets
-# models/qwen.py only (GPU):
-torch
-torchvision
-transformers>=5.3
-accelerate
-Pillow
+lm-eval[api]==0.4.13
+pillow

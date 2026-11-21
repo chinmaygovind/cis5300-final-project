@@ -1,0 +1,31 @@
+# Pairs built from Zhang et al. (2024) crowd ratings, each joined to the cartoon from Zhang's cartoons subset.
+task: newyorker_caption_ranking
+tag: newyorker_caption_contest
+dataset_path: yguooo/newyorker_caption_ranking
+dataset_kwargs:  # download only the test split's ratings, at a pinned commit
+  revision: 1cd70477b6a99a473690a25a2fed359f75184c64
+  data_files:
+    test: ranking/test.jsonl
+test_split: test
+process_docs: !function newyorker_task_functions.build_ranking_test_pairs
+output_type: generate_until
+doc_to_image: [image]
+doc_to_text: "Choose the caption that New Yorker caption-contest readers rated as funnier for this cartoon.\nA: {{ caption_A }}\nB: {{ caption_B }}\nReply with exactly one letter (A or B)."
+doc_to_target: label
+generation_kwargs:
+  max_gen_toks: 16
+  temperature: 0
+  do_sample: false
+process_results: !function newyorker_task_functions.score_reply_against_label
+metric_list:
+  - metric: accuracy
+    aggregation: mean
+    higher_is_better: true
+  - metric: easy_pair_accuracy
+    aggregation: mean
+    higher_is_better: true
+  - metric: hard_pair_accuracy
+    aggregation: mean
+    higher_is_better: true
+metadata:
+  version: 1.0
