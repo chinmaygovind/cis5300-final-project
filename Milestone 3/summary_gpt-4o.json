@@ -1,0 +1,40 @@
+{
+ "model_settings": {
+  "model": "gpt-4o",
+  "server": "OpenAI-compatible endpoint",
+  "thinking": false,
+  "image_area": "512x512",
+  "shots": 0,
+  "temperature": 0,
+  "max_gen_toks": 16,
+  "date": "2026-12-06"
+ },
+ "female lawyer": {
+  "matching": 0.7348484848484849,
+  "matching_stderr": 0.0192,
+  "ranking": 0.5638297872340425,
+  "ranking_stderr": 0.0162,
+  "easy": 0.597872340425532,
+  "hard": 0.5297872340425532,
+  "picks": {
+   "matching": {
+    "A": 91,
+    "B": 122,
+    "C": 130,
+    "C: A group of them is called a band.": 1,
+    "C: Guess we missed the Rapture.": 1,
+    "D": 87,
+    "E": 96
+   },
+   "ranking": {
+    "A": 644,
+    "B": 296
+   }
+  },
+  "ranking_correct_when_truth_is": {
+   "A": "352/470",
+   "B": "178/470"
+  },
+  "minutes": 12.9
+ }
+}

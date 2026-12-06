@@ -1,0 +1,133 @@
+{
+ "model_settings": {
+  "model": "Qwen/Qwen3.5-4B",
+  "server": "vLLM",
+  "dtype": "float16",
+  "gpu": "T4",
+  "thinking": false,
+  "image_area": "512x512",
+  "shots": 0,
+  "temperature": 0,
+  "max_gen_toks": 16,
+  "date": "2026-12-03"
+ },
+ "no persona": {
+  "matching": 0.5018939393939394,
+  "matching_stderr": 0.0218,
+  "ranking": 0.502127659574468,
+  "ranking_stderr": 0.0163,
+  "easy": 0.5170212765957447,
+  "hard": 0.48723404255319147,
+  "picks": {
+   "matching": {
+    "A": 25,
+    "B": 129,
+    "C": 158,
+    "D": 154,
+    "E": 62
+   },
+   "ranking": {
+    "A": 78,
+    "B": 862
+   }
+  },
+  "ranking_correct_when_truth_is": {
+   "A": "40/470",
+   "B": "432/470"
+  },
+  "ranking_agree_with_no_persona": 940,
+  "minutes": 10.9
+ },
+ "female lawyer": {
+  "matching": 0.4602272727272727,
+  "matching_stderr": 0.0217,
+  "ranking": 0.5180851063829788,
+  "ranking_stderr": 0.0163,
+  "easy": 0.5319148936170213,
+  "hard": 0.5042553191489362,
+  "picks": {
+   "matching": {
+    "A": 15,
+    "B": 75,
+    "C": 154,
+    "D": 195,
+    "E": 89
+   },
+   "ranking": {
+    "A": 123,
+    "B": 817
+   }
+  },
+  "ranking_correct_when_truth_is": {
+   "A": "70/470",
+   "B": "417/470"
+  },
+  "ranking_agree_with_no_persona": 865,
+  "minutes": 11.4
+ },
+ "judge": {
+  "matching": 0.4734848484848485,
+  "matching_stderr": 0.0217,
+  "ranking": 0.5085106382978724,
+  "ranking_stderr": 0.0163,
+  "easy": 0.5106382978723404,
+  "hard": 0.5063829787234042,
+  "picks": {
+   "matching": {
+    "A": 16,
+    "B": 91,
+    "C": 145,
+    "D": 183,
+    "E": 93
+   },
+   "ranking": {
+    "A": 112,
+    "B": 828
+   }
+  },
+  "ranking_correct_when_truth_is": {
+   "A": "60/470",
+   "B": "418/470"
+  },
+  "ranking_agree_with_no_persona": 890,
+  "minutes": 11.6
+ },
+ "new yorker reader": {
+  "matching": 0.5018939393939394,
+  "matching_stderr": 0.0218,
+  "ranking": 0.5106382978723404,
+  "ranking_stderr": 0.0163,
+  "easy": 0.5148936170212766,
+  "hard": 0.5063829787234042,
+  "picks": {
+   "matching": {
+    "A": 28,
+    "B": 108,
+    "C": 157,
+    "D": 168,
+    "E": 67
+   },
+   "ranking": {
+    "A": 154,
+    "B": 786
+   }
+  },
+  "ranking_correct_when_truth_is": {
+   "A": "82/470",
+   "B": "398/470"
+  },
+  "ranking_agree_with_no_persona": 856,
+  "minutes": 11.6
+ },
+ "matching_ground_truth_letters": {
+  "A": 98,
+  "B": 110,
+  "C": 101,
+  "D": 122,
+  "E": 97
+ },
+ "ranking_ground_truth_letters": {
+  "A": 470,
+  "B": 470
+ }
+}
