@@ -1,5 +1,7 @@
+import math
 import random
 
+import PIL.Image
 from datasets import Dataset, Image, Sequence, load_dataset
 from huggingface_hub import snapshot_download
 from lm_eval.tasks import get_task_dict
@@ -20,6 +22,22 @@ FUNNY_AND_UNFUNNY_RANKS_BY_DIFFICULTY = {
     "easy": (range(0, 10), range(999, 1009)),
     "hard": (range(29, 39), range(299, 309)),
 }
+# Every cartoon is resized to 512x512 pixels of area (aspect ratio kept), for every model, in evaluation and training
+IMAGE_AREA = 512 * 512
+
+
+def resize_to_fixed_area(image):
+    scale = math.sqrt(IMAGE_AREA / (image.width * image.height))
+    return image.convert("RGB").resize(
+        (round(image.width * scale), round(image.height * scale)),
+        PIL.Image.Resampling.BICUBIC,
+    )
+
+
+def resize_matching_images(matching_items):
+    return matching_items.map(
+        lambda item: {"image": resize_to_fixed_area(item["image"])}
+    )
 
 
 def build_ranking_test_pairs(test_caption_ratings):
@@ -27,7 +45,7 @@ def build_ranking_test_pairs(test_caption_ratings):
 
 
 def build_ranking_pairs(caption_ratings, split):
-    """20 caption pairs per contest, each joined by file path to that contest's cartoon, downloaded once from Zhang's repo."""
+    """20 caption pairs per contest, each joined to that contest's cartoon (downloaded once from Zhang's repo and resized)."""
     contests = sorted(set(caption_ratings["contest_number"]))
     zhang_snapshot_folder = snapshot_download(
         ZHANG_DATASET_REPO,
@@ -35,6 +53,12 @@ def build_ranking_pairs(caption_ratings, split):
         revision=ZHANG_DATASET_COMMIT,
         allow_patterns=[f"cartoons/source/{contest}.jpg" for contest in contests],
     )
+    cartoon_by_contest = {
+        contest: resize_to_fixed_area(
+            PIL.Image.open(f"{zhang_snapshot_folder}/cartoons/source/{contest}.jpg")
+        )
+        for contest in contests
+    }
     caption_by_contest_and_rank = {
         (contest, rank): caption
         for contest, rank, caption in zip(
@@ -78,7 +102,7 @@ def build_ranking_pairs(caption_ratings, split):
                         "caption_A": caption_A,
                         "caption_B": caption_B,
                         "label": label,
-                        "image": f"{zhang_snapshot_folder}/cartoons/source/{contest}.jpg",
+                        "image": cartoon_by_contest[contest],
                     }
                 )
     return Dataset.from_list(pairs).cast_column("image", Image())
@@ -86,11 +110,13 @@ def build_ranking_pairs(caption_ratings, split):
 
 def build_finetuning_dataset(task_manager):
     """Train-split items of both tasks, prompted exactly as lm_eval prompts the test split (thinking off), in TRL's prompt-completion format."""
-    matching_train_items = load_dataset(
-        HESSEL_DATASET_REPO,
-        revision=HESSEL_DATASET_COMMIT,
-        split="train",
-        data_files="matching/train-*.parquet",
+    matching_train_items = resize_matching_images(
+        load_dataset(
+            HESSEL_DATASET_REPO,
+            revision=HESSEL_DATASET_COMMIT,
+            split="train",
+            data_files="matching/train-*.parquet",
+        )
     )
     ranking_train_caption_ratings = load_dataset(
         ZHANG_DATASET_REPO,

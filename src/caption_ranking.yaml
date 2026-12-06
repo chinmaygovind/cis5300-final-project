@@ -7,7 +7,7 @@ dataset_kwargs:  # download only the test split's ratings, at a pinned commit
   data_files:
     test: ranking/test.jsonl
 test_split: test
-process_docs: !function newyorker_task_functions.build_ranking_test_pairs
+process_docs: !function newyorker_task_functions.build_ranking_test_pairs  # includes the 512x512 px-of-area resize
 output_type: generate_until
 doc_to_image: [image]
 doc_to_text: "Choose the caption that New Yorker caption-contest readers rated as funnier for this cartoon.\nA: {{ caption_A }}\nB: {{ caption_B }}\nReply with exactly one letter (A or B)."

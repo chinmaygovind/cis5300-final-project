@@ -4,6 +4,8 @@ results/
 **/data/images/
 
 *.docx
+*.pdf
+*.tex
 
 __pycache__/
 .venv/

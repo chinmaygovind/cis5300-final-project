@@ -7,6 +7,7 @@ dataset_kwargs:  # download only the test split's file, at a pinned commit
   data_files:
     test: matching/test-00000-of-00001.parquet
 test_split: test
+process_docs: !function newyorker_task_functions.resize_matching_images  # 512x512 px of area
 output_type: generate_until
 doc_to_image: [image]
 doc_to_text: "Choose the caption originally written for this cartoon.\n{% for caption in caption_choices %}{{ 'ABCDE'[loop.index0] }}: {{ caption }}\n{% endfor %}Reply with exactly one letter (A, B, C, D, or E)."
