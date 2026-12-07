@@ -1,11 +1,14 @@
-results/
 *.tar.gz
 *.zip
+
+**/GLM-4.6V-Flash-qlora/
+**/results/
 **/data/images/
 
 *.docx
 *.pdf
 *.tex
+*.md
 
 __pycache__/
 .venv/
