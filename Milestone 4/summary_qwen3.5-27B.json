@@ -1,17 +1,14 @@
 {
  "model_settings": {
-  "model": "unsloth/Qwen2.5-VL-72B-Instruct-bnb-4bit",
-  "server": "transformers (lm_eval hf-multimodal, image first)",
-  "quantization": "bitsandbytes nf4, double quant (pre-quantized checkpoint)",
-  "compute_dtype": "bfloat16",
+  "model": "Qwen/Qwen3.5-27B",
+  "server": "vLLM",
+  "dtype": "bfloat16",
   "gpu": "G4 (RTX PRO 6000)",
-  "batch_size": 16,
   "thinking": false,
   "image_area": "512x512",
   "shots": 0,
   "temperature": 0,
-  "max_gen_toks": 16,
-  "date": "2026-12-07"
+  "max_gen_toks": 16
  },
  "no persona": {
   "matching": 0.6174242424242424,
