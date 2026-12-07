@@ -1,4 +1,6 @@
+import hashlib
 import math
+import os
 import random
 
 import PIL.Image
@@ -108,8 +110,20 @@ def build_ranking_pairs(caption_ratings, split):
     return Dataset.from_list(pairs).cast_column("image", Image())
 
 
-def build_finetuning_dataset(task_manager):
-    """Train-split items of both tasks, prompted exactly as lm_eval prompts the test split (thinking off), in TRL's prompt-completion format."""
+def save_image_once(image_bytes, image_folder):
+    """Writes an encoded image to image_folder under its content hash (once per distinct image) and returns its path."""
+    path = os.path.join(image_folder, hashlib.sha1(image_bytes).hexdigest())
+    if not os.path.exists(path):
+        with open(path, "wb") as image_file:
+            image_file.write(image_bytes)
+    return path
+
+
+def build_finetuning_dataset(task_manager, image_folder="finetuning_images"):
+    """Train-split items of both tasks, prompted exactly as lm_eval prompts the test split (thinking off), in TRL's prompt-completion format.
+    Images are referenced by path in image_folder: all their bytes in one dataset exceed what one Arrow array holds (2 GB)."""
+    image_folder = os.path.abspath(image_folder)
+    os.makedirs(image_folder, exist_ok=True)
     matching_train_items = resize_matching_images(
         load_dataset(
             HESSEL_DATASET_REPO,
@@ -142,7 +156,7 @@ def build_finetuning_dataset(task_manager):
                     "completion": [
                         {"role": "assistant", "content": task.doc_to_target(item)}
                     ],
-                    "images": [item["image"]],
+                    "images": [save_image_once(item["image"]["bytes"], image_folder)],
                     "chat_template_kwargs": {"enable_thinking": False},
                 }
             )
