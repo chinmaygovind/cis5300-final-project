@@ -2,6 +2,7 @@
 *.zip
 
 **/GLM-4.6V-Flash-qlora/
+**/Qwen-3.5-27B/
 **/results/
 **/data/images/
 
