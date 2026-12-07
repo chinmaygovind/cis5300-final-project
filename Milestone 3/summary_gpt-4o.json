@@ -36,5 +36,16 @@
    "B": "178/470"
   },
   "minutes": 12.9
+ },
+ "matching_ground_truth_letters": {
+  "A": 98,
+  "B": 110,
+  "C": 101,
+  "D": 122,
+  "E": 97
+ },
+ "ranking_ground_truth_letters": {
+  "A": 470,
+  "B": 470
  }
 }
