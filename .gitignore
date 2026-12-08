@@ -1,7 +1,7 @@
 *.tar.gz
 *.zip
 
-**/GLM-4.6V-Flash-qlora/
+**/GLM-4.6V-Flash/
 **/Qwen-3.5-27B/
 **/results/
 **/data/images/
