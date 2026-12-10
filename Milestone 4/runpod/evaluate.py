@@ -1,9 +1,11 @@
-"""Evaluate Qwen3.5-27B (optionally with a LoRA adapter) with every persona: vLLM server + lm_eval chat completions.
+"""Evaluate Qwen3.5-27B or GLM-4.6V-Flash (optionally with a LoRA adapter) with every persona: vLLM server + lm_eval chat completions.
 RunPod version of the Colab notebook's evaluation cells; same settings, so results are comparable with the base run.
 
 Usage (from the repo root):
     python -u "Milestone 4/runpod/evaluate.py" Qwen3.5-27B-qlora --adapter /workspace/Qwen3.5-27B-qlora
     python -u "Milestone 4/runpod/evaluate.py" smoke --adapter /workspace/smoke/adapter --limit 32 --results-dir /workspace/smoke/results
+    python -u "Milestone 4/runpod/evaluate.py" GLM-4.6V-Flash-qlora --model glm --adapter /workspace/GLM-4.6V-Flash/adapter
+    python -u "Milestone 4/runpod/evaluate.py" GLM-4.6V-Flash --model glm --server hf     # Kaggle 2x T4: transformers instead of vLLM
 
 A run whose summary.json already has every persona is skipped. The partial summary is written after each persona.
 """
@@ -13,13 +15,59 @@ from collections import Counter
 from datetime import date
 import requests
 from lm_eval import simple_evaluate
+from lm_eval.api.registry import register_model
+from lm_eval.models.openai_completions import LocalChatCompletion
 from lm_eval.tasks import TaskManager
 from lm_eval.utils import make_table
 
-QWEN_27B = "Qwen/Qwen3.5-27B"
-fixed_image_size = {
-    "size": {"shortest_edge": 512 * 512, "longest_edge": 512 * 512}
-}  # 512x512 pixels of area, as in the lm_eval tasks
+# 512x512 pixels of area, as in the lm_eval tasks; GLM's processor counts an image as 2 frames, so its budget is twice the area
+models = {
+    "qwen": {
+        "hf_id": "Qwen/Qwen3.5-27B",
+        "served_name": "Qwen3.5-27B",
+        "image_area": 512 * 512,
+        "vllm_args": [
+            "--max-num-seqs",
+            "64",  # default 1024 > the hybrid model's Mamba cache blocks; lm_eval sends 16 at a time
+            "--limit-mm-per-prompt",
+            '{"image": 1}',
+        ],
+        "lm_eval_model": "local-chat-completions",
+        "adapter": "QLoRA, rank 16, language-model attention and MLP projections, 1 epoch on both train splits",
+        "gpu": "RTX PRO 6000 Blackwell (RunPod)",
+    },
+    "glm": {
+        "hf_id": "zai-org/GLM-4.6V-Flash",
+        "served_name": "GLM-4.6V-Flash",
+        "image_area": 2 * 512 * 512,
+        "vllm_args": [
+            "--generation-config",
+            "vllm",
+            "--limit-mm-per-prompt",
+            '{"image": 1, "video": 0}',
+        ],
+        "lm_eval_model": "glm-chat-completions",
+        "adapter": "QLoRA (NF4, float16, Kaggle 2x T4), rank 16, language-model attention and MLP projections, 1 epoch on both train splits",
+        "gpu": None,  # read from nvidia-smi
+    },
+}
+
+
+class GlmChatCompletion(LocalChatCompletion):
+    """Chat completions with GLM's answer-box markers (and any thinking) removed from each reply."""
+
+    def parse_generations(self, outputs, **kwargs):
+        return [
+            None
+            if reply is None
+            else reply.split("</think>")[-1]
+            .replace("<|begin_of_box|>", "")
+            .replace("<|end_of_box|>", "")
+            for reply in super().parse_generations(outputs, **kwargs)
+        ]
+
+
+register_model("glm-chat-completions")(GlmChatCompletion)
 personas = {
     "no persona": None,
     "female lawyer": "Imagine you are a white female lawyer in your 50s. You grew up in New York City and have been reading the New Yorker Magazine ever since.",
@@ -31,6 +79,13 @@ parser = argparse.ArgumentParser()
 parser.add_argument(
     "run_name", help="the served model name and the results folder name"
 )
+parser.add_argument("--model", choices=list(models), default="qwen")
+parser.add_argument(
+    "--server",
+    choices=["vllm", "hf"],
+    default="vllm",
+    help="hf: Milestone 4/kaggle/glm_hf_server.py (GLM only), for GPUs vLLM can't use",
+)
 parser.add_argument(
     "--adapter", help="LoRA adapter folder, served with vLLM --enable-lora"
 )
@@ -40,25 +95,38 @@ parser.add_argument(
 )
 parser.add_argument("--results-dir", default="results")
 parser.add_argument("--gpu-memory-utilization", default="0.90")
-parser.add_argument("--gpu", default="RTX PRO 6000 Blackwell (RunPod)")
+parser.add_argument("--gpu", help="for model_settings; default: the model's, or nvidia-smi's")
 args = parser.parse_args()
+model = models[args.model]
+assert args.server == "vllm" or args.model == "glm", "--server hf supports GLM only"
 personas = {name: personas[name] for name in args.personas}
 run_dir = f"{args.results_dir}/{args.run_name}"
+gpu = args.gpu or model["gpu"]
+if gpu is None:
+    names = subprocess.run(
+        ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+        capture_output=True,
+        text=True,
+    ).stdout.split("\n")
+    names = [name for name in names if name]
+    gpu = f"{len(names)}x {names[0]}"
 model_settings = {
-    "model": QWEN_27B,
-    "server": "vLLM",
-    "dtype": "bfloat16",
-    "gpu": args.gpu,
+    "model": model["hf_id"],
+    "server": "vLLM"
+    if args.server == "vllm"
+    else "transformers + PEFT behind an OpenAI-compatible endpoint (Milestone 4/kaggle/glm_hf_server.py), batch size 1, layers split over the GPUs",
+    "dtype": "bfloat16" if args.server == "vllm" else "float16",
+    "gpu": gpu,
     "thinking": False,
     "image_area": "512x512",
     "shots": 0,
     "temperature": 0,
     "max_gen_toks": 16,
 }
+if args.model == "glm":
+    model_settings["reply_cleanup"] = "GLM answer-box markers removed before scoring"
 if args.adapter:
-    model_settings["adapter"] = (
-        "QLoRA, rank 16, language-model attention and MLP projections, 1 epoch on both train splits"
-    )
+    model_settings["adapter"] = model["adapter"]
 if args.limit:
     model_settings["limit"] = args.limit
 
@@ -115,24 +183,32 @@ def finished():
 
 
 def start_server():
+    if args.server == "hf":
+        server_script = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "kaggle", "glm_hf_server.py"
+        )
+        command = [sys.executable, "-u", server_script, model["hf_id"], "--base-name", model["served_name"]]
+        if args.adapter:
+            command += ["--adapter", args.adapter, "--adapter-name", args.run_name]
+        return launch(command)
+    image_size = {
+        "size": {"shortest_edge": model["image_area"], "longest_edge": model["image_area"]}
+    }
     command = [
         "vllm",
         "serve",
-        QWEN_27B,
+        model["hf_id"],
         "--served-model-name",
-        "Qwen3.5-27B",
+        model["served_name"],
         "--max-model-len",
         "4096",
         "--gpu-memory-utilization",
         args.gpu_memory_utilization,
-        "--max-num-seqs",
-        "64",  # default 1024 > the hybrid model's Mamba cache blocks; lm_eval sends 16 at a time
-        "--limit-mm-per-prompt",
-        '{"image": 1}',
+        *model["vllm_args"],
         "--default-chat-template-kwargs",
         '{"enable_thinking": false}',
         "--mm-processor-kwargs",
-        json.dumps(fixed_image_size),
+        json.dumps(image_size),
     ]
     if args.adapter:
         command += [
@@ -142,20 +218,24 @@ def start_server():
             "--lora-modules",
             f"{args.run_name}={os.path.abspath(args.adapter)}",
         ]
-    log_path = f"{run_dir}/vllm.log"
+    return launch(command)
+
+
+def launch(command):
+    log_path = f"{run_dir}/vllm.log" if args.server == "vllm" else f"{run_dir}/server.log"
     # FlashInfer's sampler is JIT-compiled at startup, and pip's CUDA 13 nvcc rejects its bundled CCCL headers
     # ("CUDA compiler and CUDA toolkit headers are incompatible"); greedy decoding doesn't need it.
     env = os.environ | {"VLLM_USE_FLASHINFER_SAMPLER": "0"}
     server = subprocess.Popen(
         command, stdout=open(log_path, "w"), stderr=subprocess.STDOUT, env=env
     )
-    print("starting vLLM; log:", log_path, flush=True)
+    print("starting the server; log:", log_path, flush=True)
     while True:
         if server.poll() is not None:
-            sys.exit("vLLM exited during startup:\n" + open(log_path).read()[-4000:])
+            sys.exit("the server exited during startup:\n" + open(log_path).read()[-4000:])
         try:
             served = requests.get("http://localhost:8000/v1/models", timeout=5).json()
-            print("vLLM ready, serving", [m["id"] for m in served["data"]], flush=True)
+            print("server ready, serving", [m["id"] for m in served["data"]], flush=True)
             return server
         except requests.exceptions.RequestException:
             time.sleep(10)
@@ -174,12 +254,14 @@ def main():
         for persona_name, persona_prompt in personas.items():
             start = time.time()
             run = simple_evaluate(
-                model="local-chat-completions",
+                model=model["lm_eval_model"],
                 model_args={
-                    "model": args.run_name if args.adapter else "Qwen3.5-27B",
+                    "model": args.run_name if args.adapter else model["served_name"],
                     "base_url": "http://localhost:8000/v1/chat/completions",
-                    "num_concurrent": 16,
+                    # the hf server answers one request at a time; more in flight would only wait (and time out)
+                    "num_concurrent": 16 if args.server == "vllm" else 4,
                     "max_retries": 10,
+                    "timeout": 600,
                 },
                 tasks=["newyorker_caption_contest"],
                 task_manager=TaskManager(include_path="src"),
@@ -206,6 +288,7 @@ def main():
                     map(str.__eq__, picks, ranking_picks["no persona"])
                 )
         json.dump(summary, open(f"{run_dir}/summary.json", "w"), indent=1)
+        json.dump(ranking_picks, open(f"{run_dir}/ranking_picks.json", "w"))
         print(json.dumps(summary, indent=1))
     finally:
         server.terminate()
