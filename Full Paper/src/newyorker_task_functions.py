@@ -9,9 +9,7 @@ from huggingface_hub import snapshot_download
 from lm_eval.tasks import get_task_dict
 
 HESSEL_DATASET_REPO = "jmhessel/newyorker_caption_contest"
-HESSEL_DATASET_COMMIT = (
-    "d81cbab7d0392708d5371d3a4960e69261824db4"  # keep in sync with caption_matching.yaml
-)
+HESSEL_DATASET_COMMIT = "d81cbab7d0392708d5371d3a4960e69261824db4"  # keep in sync with caption_matching.yaml
 ZHANG_DATASET_REPO = "yguooo/newyorker_caption_ranking"
 ZHANG_DATASET_COMMIT = (
     "1cd70477b6a99a473690a25a2fed359f75184c64"  # keep in sync with caption_ranking.yaml
@@ -47,7 +45,6 @@ def build_ranking_test_pairs(test_caption_ratings):
 
 
 def build_ranking_pairs(caption_ratings, split):
-    """20 caption pairs per contest, each joined to that contest's cartoon (downloaded once from Zhang's repo and resized)."""
     contests = sorted(set(caption_ratings["contest_number"]))
     zhang_snapshot_folder = snapshot_download(
         ZHANG_DATASET_REPO,
@@ -111,7 +108,6 @@ def build_ranking_pairs(caption_ratings, split):
 
 
 def save_image_once(image_bytes, image_folder):
-    """Writes an encoded image to image_folder under its content hash (once per distinct image) and returns its path."""
     path = os.path.join(image_folder, hashlib.sha1(image_bytes).hexdigest())
     if not os.path.exists(path):
         with open(path, "wb") as image_file:
@@ -120,8 +116,7 @@ def save_image_once(image_bytes, image_folder):
 
 
 def build_finetuning_dataset(task_manager, image_folder="finetuning_images"):
-    """Train-split items of both tasks, prompted exactly as lm_eval prompts the test split (thinking off), in TRL's prompt-completion format.
-    Images are referenced by path in image_folder: all their bytes in one dataset exceed what one Arrow array holds (2 GB)."""
+    # images by path: all their bytes in one dataset exceed what one Arrow array holds (2 GB)
     image_folder = os.path.abspath(image_folder)
     os.makedirs(image_folder, exist_ok=True)
     matching_train_items = resize_matching_images(
@@ -168,7 +163,6 @@ def build_finetuning_dataset(task_manager, image_folder="finetuning_images"):
 
 
 def score_reply_against_label(doc, model_replies):
-    """Right only if the whole reply is the correct letter. Ranking pairs also count toward their difficulty."""
     is_correct = float(model_replies[0].strip() == doc["label"])
     scores = {"accuracy": is_correct}
     if "difficulty" in doc:
