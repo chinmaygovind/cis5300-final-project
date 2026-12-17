@@ -11,7 +11,7 @@ The evaluation runs entirely through [lm-evaluation-harness](https://github.com/
 
 - **Matching:** `matching/test-00000-of-00001.parquet` from [`jmhessel/newyorker_caption_contest`](https://huggingface.co/datasets/jmhessel/newyorker_caption_contest) (CC-BY-4.0). Each row already includes its cartoon image.
 - **Ranking:** `ranking/test.jsonl` (crowd ratings) and `cartoons/source/<contest>.jpg` for just the 47 test contests (cartoon images) from [`yguooo/newyorker_caption_ranking`](https://huggingface.co/datasets/yguooo/newyorker_caption_ranking) (CC-BY-NC-4.0). The pairs are joined to images by contest number.
-- **Fine-tuning** (`build_finetuning_dataset`, used only in the Milestone 3 notebook): the same files for the **train** split (`matching/train-*.parquet`, `ranking/train.jsonl`, and the 271 train cartoons). No contest in either train split appears in either test split.
+- **Fine-tuning** (`build_finetuning_dataset`, used by the QLoRA training scripts in `Full Paper/`): the same files for the **train** split (`matching/train-*.parquet`, `ranking/train.jsonl`, and the 271 train cartoons). No contest in either train split appears in either test split.
 
 
 ## Metric
